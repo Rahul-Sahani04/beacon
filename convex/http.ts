@@ -3,11 +3,16 @@ import { httpAction } from "./_generated/server";
 import { internal } from "./_generated/api";
 import UAParser from "ua-parser-js";
 
-const CORS = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type",
-};
+// ponytail: sendBeacon sends credentials:include by default, so wildcard origin is banned; reflect request origin
+function corsHeaders(origin: string | null): Record<string, string> {
+  return {
+    "Access-Control-Allow-Origin": origin ?? "*",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type",
+    "Access-Control-Allow-Credentials": "true",
+    "Vary": "Origin",
+  };
+}
 
 async function sha256hex(s: string): Promise<string> {
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
@@ -21,7 +26,7 @@ const http = httpRouter();
 http.route({
   path: "/track",
   method: "OPTIONS",
-  handler: httpAction(async () => new Response(null, { status: 204, headers: CORS })),
+  handler: httpAction(async (_ctx, req) => new Response(null, { status: 204, headers: corsHeaders(req.headers.get("origin")) })),
 });
 
 http.route({
@@ -38,7 +43,7 @@ http.route({
         typeof path !== "string" || !path ||
         typeof sessionId !== "string" || !sessionId
       ) {
-        return new Response(null, { status: 400, headers: CORS });
+        return new Response(null, { status: 400, headers: corsHeaders(req.headers.get("origin")) });
       }
 
       const ua = req.headers.get("user-agent") ?? "";
@@ -95,7 +100,7 @@ http.route({
       // fire-and-forget: swallow all errors
     }
 
-    return new Response(null, { status: 204, headers: CORS });
+    return new Response(null, { status: 204, headers: corsHeaders(req.headers.get("origin")) });
   }),
 });
 
