@@ -29,6 +29,7 @@ develop-eggs/
 dist/
 eggs/
 lib/
+!dashboard/lib/
 lib64/
 parts/
 sdist/

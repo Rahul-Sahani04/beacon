@@ -1,0 +1,74 @@
+import type { Doc } from "@/lib/convex";
+
+type Row = Doc<"dailyStats">;
+
+function mergeMap<T extends Record<string, unknown>>(
+  arrays: T[][],
+  key: keyof T
+): [string, number][] {
+  const m = new Map<string, number>();
+  for (const arr of arrays) {
+    for (const item of arr) {
+      const k = item[key] as string;
+      if (k) m.set(k, (m.get(k) ?? 0) + (item.count as number));
+    }
+  }
+  return [...m.entries()].sort((a, b) => b[1] - a[1]);
+}
+
+export function aggregate(rows: Row[]) {
+  if (!rows.length) return null;
+
+  const pageviews = rows.reduce((s, r) => s + r.pageviews, 0);
+  const sessions = rows.reduce((s, r) => s + r.sessions, 0);
+  const uniqueVisitors = rows.reduce((s, r) => s + r.uniqueVisitors, 0);
+  const bounceRate = sessions
+    ? rows.reduce((s, r) => s + r.bounceRate * r.sessions, 0) / sessions
+    : 0;
+
+  const durationRows = rows.filter((r) => r.avgDurationSec != null);
+  const durationSessions = durationRows.reduce((s, r) => s + r.sessions, 0);
+  const avgDurationSec =
+    durationRows.length && durationSessions
+      ? durationRows.reduce((s, r) => s + r.avgDurationSec! * r.sessions, 0) /
+        durationSessions
+      : undefined;
+
+  return {
+    pageviews,
+    uniqueVisitors,
+    sessions,
+    bounceRate,
+    avgDurationSec,
+    topPaths: mergeMap(rows.map((r) => r.topPaths), "path").slice(0, 20),
+    topReferrers: mergeMap(rows.map((r) => r.topReferrers), "referrer").slice(0, 20),
+    countries: mergeMap(rows.map((r) => r.countries), "country").slice(0, 20),
+    devices: mergeMap(rows.map((r) => r.devices), "device"),
+    browsers: mergeMap(rows.map((r) => r.browsers), "browser").slice(0, 10),
+    customEvents: mergeMap(rows.map((r) => r.customEventCounts), "name").slice(0, 20),
+  };
+}
+
+export function buildChartData(rows: Row[], startDate: string, endDate: string) {
+  const byDate = new Map(rows.map((r) => [r.date, r.pageviews]));
+  const result: { date: string; pageviews: number }[] = [];
+  const d = new Date(startDate + "T00:00:00Z");
+  const end = new Date(endDate + "T00:00:00Z");
+  while (d <= end) {
+    const date = d.toISOString().slice(0, 10);
+    result.push({ date, pageviews: byDate.get(date) ?? 0 });
+    d.setUTCDate(d.getUTCDate() + 1);
+  }
+  return result;
+}
+
+export function fmtDuration(sec: number | undefined): string {
+  if (sec == null) return "—";
+  const m = Math.floor(sec / 60);
+  const s = Math.round(sec % 60);
+  return m > 0 ? `${m}m ${s}s` : `${s}s`;
+}
+
+export function fmtPct(n: number): string {
+  return (n * 100).toFixed(1) + "%";
+}
