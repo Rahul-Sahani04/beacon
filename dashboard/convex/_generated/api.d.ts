@@ -8,13 +8,27 @@
  * @module
  */
 
+import type * as admin from "../../convex/admin.js";
+import type * as crons from "../../convex/crons.js";
+import type * as http from "../../convex/http.js";
+import type * as ingest from "../../convex/ingest.js";
+import type * as rollup from "../../convex/rollup.js";
+import type * as stats from "../../convex/stats.js";
+
 import type {
   ApiFromModules,
   FilterApi,
   FunctionReference,
 } from "convex/server";
 
-declare const fullApi: ApiFromModules<{}>;
+declare const fullApi: ApiFromModules<{
+  admin: typeof admin;
+  crons: typeof crons;
+  http: typeof http;
+  ingest: typeof ingest;
+  rollup: typeof rollup;
+  stats: typeof stats;
+}>;
 
 /**
  * A utility for referencing Convex functions in your app's public API.
