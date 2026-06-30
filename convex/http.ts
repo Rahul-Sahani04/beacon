@@ -21,6 +21,8 @@ async function sha256hex(s: string): Promise<string> {
     .join("");
 }
 
+const VALID_DEVICES = new Set(["Mobile", "Tablet", "Desktop", "Laptop"]);
+
 const http = httpRouter();
 
 http.route({
@@ -52,7 +54,8 @@ http.route({
         req.headers.get("x-forwarded-for")?.split(",")[0].trim() ??
         "unknown";
 
-      const utcDate = new Date().toISOString().slice(0, 10);
+      const now = Date.now();
+      const utcDate = new Date(now).toISOString().slice(0, 10);
       const visitorHash = await sha256hex(`${ip}:${ua}:${siteId}:${utcDate}`);
 
       const parser = new UAParser(ua);
@@ -60,9 +63,8 @@ http.route({
       const os = parser.getOS();
       const uaDevice = parser.getDevice();
 
-      // Client-sent device wins (screen-width based); fall back to UA device type
       const device =
-        typeof body.device === "string"
+        typeof body.device === "string" && VALID_DEVICES.has(body.device)
           ? body.device
           : uaDevice.type === "mobile"
             ? "Mobile"
@@ -78,7 +80,9 @@ http.route({
         path,
         visitorHash,
         sessionId,
-        timestamp: typeof body.timestamp === "number" ? body.timestamp : Date.now(),
+        timestamp: typeof body.timestamp === "number"
+          ? Math.min(now + 5_000, Math.max(now - 86_400_000, body.timestamp))
+          : now,
         ...(typeof body.title === "string" && body.title ? { title: body.title } : {}),
         ...(typeof body.referrer === "string" && body.referrer ? { referrer: body.referrer } : {}),
         ...(typeof body.locale === "string" && body.locale ? { locale: body.locale } : {}),

@@ -53,7 +53,7 @@ async function computeAndSave(ctx: MutationCtx, siteId: string, date: string) {
     if (ts.length === 1) {
       bounced++;
     } else {
-      totalDurationMs += Math.max(...ts) - Math.min(...ts);
+      totalDurationMs += ts.reduce((a, b) => Math.max(a, b)) - ts.reduce((a, b) => Math.min(a, b));
       multiCount++;
     }
   }
