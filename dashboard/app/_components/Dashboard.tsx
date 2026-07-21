@@ -79,17 +79,17 @@ function MetricCard({ label, value, sub, icon, loading }: {
   label: string; value: string; sub?: string; icon: React.ReactNode; loading?: boolean;
 }) {
   return (
-    <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-5">
-      <div className="flex items-center gap-1.5 mb-3">
-        <span className="text-slate-400 dark:text-slate-500">{icon}</span>
-        <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">{label}</p>
+    <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-8 shadow-sm transition-opacity hover:opacity-90">
+      <div className="flex items-center gap-2 mb-4">
+        <span className="text-slate-500 dark:text-slate-400">{icon}</span>
+        <p className="text-sm text-slate-700 dark:text-slate-200 font-medium tracking-wide">{label}</p>
       </div>
       {loading ? (
-        <div className="h-8 w-28 rounded bg-slate-100 dark:bg-slate-800 animate-pulse" />
+        <div className="h-10 w-32 rounded bg-slate-100 dark:bg-slate-800 animate-pulse" />
       ) : (
-        <p className="text-[2rem] font-mono tabular-nums font-semibold text-slate-900 dark:text-white leading-none tracking-tight">{value}</p>
+        <p className="text-4xl font-mono tabular-nums font-medium text-slate-900 dark:text-white leading-none tracking-tighter">{value}</p>
       )}
-      {sub && !loading && <p className="text-xs text-slate-400 dark:text-slate-500 mt-2">{sub}</p>}
+      {sub && !loading && <p className="text-xs text-slate-500 dark:text-slate-400 mt-3">{sub}</p>}
     </div>
   );
 }
@@ -147,32 +147,32 @@ export function Dashboard() {
   const loading = rows === undefined;
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
-      <header className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-6 py-3 flex items-center gap-3">
-        <div className="flex items-center gap-2 mr-2">
-          <span className="text-slate-700 dark:text-slate-200"><BeaconIcon /></span>
-          <span className="text-sm font-semibold text-slate-900 dark:text-white">Beacon</span>
+    <div className="min-h-screen bg-transparent">
+      <header className="px-8 py-6 flex items-center gap-6 max-w-7xl mx-auto">
+        <div className="flex items-center gap-2 mr-4">
+          <span className="text-slate-900 dark:text-white"><BeaconIcon /></span>
+          <span className="text-sm font-medium tracking-wide text-slate-900 dark:text-white">Beacon</span>
         </div>
 
         <select
           value={siteId}
           onChange={(e) => updateParam("site", e.target.value)}
-          className="text-sm border border-slate-200 dark:border-slate-700 rounded-md px-2.5 py-1.5 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-slate-400"
+          className="text-sm text-slate-600 dark:text-slate-400 bg-transparent hover:text-slate-900 dark:hover:text-white transition-colors focus:outline-none cursor-pointer"
         >
           {(sites ?? []).map((s: { siteId: string; displayName: string }) => (
             <option key={s.siteId} value={s.siteId}>{s.displayName}</option>
           ))}
         </select>
 
-        <div className="flex border border-slate-200 dark:border-slate-700 rounded-md overflow-hidden">
+        <div className="flex gap-6">
           {PRESETS.map((p) => (
             <button
               key={p.label}
               onClick={() => updateParam("range", p.label)}
-              className={`text-xs font-medium px-3 py-1.5 transition-colors border-r border-slate-200 dark:border-slate-700 last:border-r-0 ${
+              className={`text-sm tracking-wide transition-opacity ${
                 preset.label === p.label
-                  ? "bg-slate-900 dark:bg-white text-white dark:text-slate-900"
-                  : "bg-white dark:bg-slate-800 text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700"
+                  ? "text-slate-900 dark:text-white font-medium"
+                  : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
               }`}
             >
               {p.label}
@@ -180,24 +180,24 @@ export function Dashboard() {
           ))}
         </div>
 
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex items-center gap-6">
           <button
             type="button"
             onClick={toggleTheme}
-            className="p-1.5 rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            className="text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors"
             aria-label="Toggle theme"
           >
             {dark ? <SunIcon /> : <MoonIcon />}
           </button>
           <form action={logout}>
-            <button type="submit" className="text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition-colors px-2 py-1">
+            <button type="submit" className="text-sm text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors">
               Sign out
             </button>
           </form>
         </div>
       </header>
 
-      <main className="max-w-6xl mx-auto px-6 py-8 space-y-5">
+      <main className="max-w-7xl mx-auto px-8 py-10 space-y-8">
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           <MetricCard loading={loading} label="Pageviews" value={(stats?.pageviews ?? 0).toLocaleString()} icon={<EyeIcon />} />
           <MetricCard loading={loading} label="Visitors" value={(stats?.uniqueVisitors ?? 0).toLocaleString()} icon={<UsersIcon />} />
@@ -211,43 +211,43 @@ export function Dashboard() {
           <MetricCard loading={loading} label="Avg duration" value={fmtDuration(stats?.avgDurationSec)} icon={<ClockIcon />} />
         </div>
 
-        <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-5">
-          <div className="flex items-center justify-between mb-5">
-            <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">Pageviews</p>
-            <p className="text-xs text-slate-400 dark:text-slate-500">
-              {fmtDateLabel(startDate)} – {fmtDateLabel(endDate)}
+        <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-8 shadow-sm">
+          <div className="flex items-center justify-between mb-8">
+            <p className="text-base font-medium tracking-wide text-slate-900 dark:text-white">Pageviews</p>
+            <p className="text-sm font-mono text-slate-500 dark:text-slate-400">
+              {fmtDateLabel(startDate)} — {fmtDateLabel(endDate)}
             </p>
           </div>
           {loading ? (
-            <div className="h-[200px] rounded bg-slate-100 dark:bg-slate-800 animate-pulse" />
+            <div className="h-[280px] rounded-xl bg-slate-100 dark:bg-slate-800 animate-pulse" />
           ) : (
             <PageviewsChart data={chartData} />
           )}
         </div>
 
-        <div className="grid md:grid-cols-2 gap-4">
-          <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-5">
+        <div className="grid md:grid-cols-2 gap-8">
+          <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-8 shadow-sm">
             <TopList title="Top Pages" rows={stats?.topPaths ?? []} loading={loading} />
           </div>
-          <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-5">
+          <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-8 shadow-sm">
             <TopList title="Top Referrers" rows={stats?.topReferrers ?? []} loading={loading} />
           </div>
         </div>
 
-        <div className="grid md:grid-cols-3 gap-4">
-          <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-5">
+        <div className="grid md:grid-cols-3 gap-8">
+          <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-8 shadow-sm">
             <TopList title="Countries" rows={stats?.countries ?? []} loading={loading} />
           </div>
-          <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-5">
+          <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-8 shadow-sm">
             <TopList title="Devices" rows={stats?.devices ?? []} loading={loading} />
           </div>
-          <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-5">
+          <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-8 shadow-sm">
             <TopList title="Browsers" rows={stats?.browsers ?? []} loading={loading} />
           </div>
         </div>
 
         {stats && stats.customEvents.length > 0 && (
-          <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-5">
+          <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-8 shadow-sm">
             <TopList title="Custom Events" rows={stats.customEvents} />
           </div>
         )}

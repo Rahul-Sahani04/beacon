@@ -43,45 +43,54 @@ export function PageviewsChart({ data }: { data: Point[] }) {
       <AreaChart data={data} margin={{ top: 4, right: 0, left: -20, bottom: 0 }}>
         <defs>
           <linearGradient id="pv" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="5%" stopColor="#6366f1" stopOpacity={dark ? 0.3 : 0.15} />
-            <stop offset="95%" stopColor="#6366f1" stopOpacity={0} />
+            <stop offset="5%" stopColor={dark ? "#f8fafc" : "#0f172a"} stopOpacity={dark ? 0.12 : 0.08} />
+            <stop offset="95%" stopColor={dark ? "#f8fafc" : "#0f172a"} stopOpacity={0} />
           </linearGradient>
         </defs>
-        <CartesianGrid strokeDasharray="3 3" stroke={dark ? "#1e293b" : "#f1f5f9"} vertical={false} />
+        <CartesianGrid vertical={false} horizontal={false} />
         <XAxis
           dataKey="date"
           tickFormatter={fmtDate}
           interval={step - 1}
-          tick={{ fontSize: 11, fill: dark ? "#475569" : "#94a3b8" }}
+          tick={{ fontSize: 11, fontFamily: "var(--font-geist-mono)", fill: dark ? "#94a3b8" : "#64748b" }}
           axisLine={false}
           tickLine={false}
+          dy={10}
         />
         <YAxis
-          tick={{ fontSize: 11, fill: dark ? "#475569" : "#94a3b8" }}
+          tick={{ fontSize: 11, fontFamily: "var(--font-geist-mono)", fill: dark ? "#94a3b8" : "#64748b" }}
           axisLine={false}
           tickLine={false}
           allowDecimals={false}
+          dx={-10}
         />
         <Tooltip
           labelFormatter={(d: unknown) => fmtDate(String(d))}
-          formatter={(v: unknown) => [Number(v).toLocaleString(), "Pageviews"]}
+          formatter={(v: unknown) => [Number(v).toLocaleString(), "Views"]}
           contentStyle={{
-            background: dark ? "#0f172a" : "#ffffff",
-            border: `1px solid ${dark ? "#1e293b" : "#e2e8f0"}`,
-            borderRadius: 8,
+            background: dark ? "rgba(10, 10, 10, 0.7)" : "rgba(255, 255, 255, 0.7)",
+            backdropFilter: "blur(12px)",
+            border: `1px solid ${dark ? "rgba(255,255,255,0.05)" : "rgba(0,0,0,0.05)"}`,
+            borderRadius: 16,
             fontSize: 12,
-            color: dark ? "#f1f5f9" : "#0f172a",
-            boxShadow: "0 4px 6px -1px rgb(0 0 0 / 0.1)",
+            fontFamily: "var(--font-geist-sans)",
+            color: dark ? "#f8fafc" : "#0f172a",
+            boxShadow: "0 10px 25px -5px rgb(0 0 0 / 0.05)",
+            padding: "12px 16px"
+          }}
+          itemStyle={{
+            fontFamily: "var(--font-geist-mono)",
+            fontWeight: 400
           }}
         />
         <Area
           type="monotone"
           dataKey="pageviews"
-          stroke="#6366f1"
-          strokeWidth={2}
+          stroke={dark ? "#64748b" : "#475569"}
+          strokeWidth={1.5}
           fill="url(#pv)"
           dot={false}
-          activeDot={{ r: 4, fill: "#6366f1" }}
+          activeDot={{ r: 4, fill: dark ? "#f8fafc" : "#0f172a", strokeWidth: 0 }}
         />
       </AreaChart>
     </ResponsiveContainer>
