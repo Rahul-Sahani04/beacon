@@ -50,16 +50,34 @@ export function aggregate(rows: Row[]) {
 }
 
 export function buildChartData(rows: Row[], startDate: string, endDate: string) {
-  const byDate = new Map(rows.map((r) => [r.date, r.pageviews]));
-  const result: { date: string; pageviews: number }[] = [];
+  const byDate = new Map(rows.map((r) => [r.date, r]));
+  const result: { date: string; pageviews: number; visitors: number; sessions: number }[] = [];
   const d = new Date(startDate + "T00:00:00Z");
   const end = new Date(endDate + "T00:00:00Z");
   while (d <= end) {
     const date = d.toISOString().slice(0, 10);
-    result.push({ date, pageviews: byDate.get(date) ?? 0 });
+    const r = byDate.get(date);
+    result.push({
+      date,
+      pageviews: r?.pageviews ?? 0,
+      visitors: r?.uniqueVisitors ?? 0,
+      sessions: r?.sessions ?? 0,
+    });
     d.setUTCDate(d.getUTCDate() + 1);
   }
   return result;
+}
+
+/** Percent change from previous → current. Null when previous is 0/empty. */
+export function pctChange(current: number, previous: number): number | null {
+  if (!previous) return null;
+  return (current - previous) / previous;
+}
+
+export function fmtDelta(ratio: number | null): string | undefined {
+  if (ratio == null || !isFinite(ratio)) return undefined;
+  const sign = ratio > 0 ? "+" : "";
+  return `${sign}${(ratio * 100).toFixed(1)}% vs prev`;
 }
 
 export function fmtDuration(sec: number | undefined): string {

@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import {
   AreaChart,
   Area,
@@ -10,7 +10,7 @@ import {
   ResponsiveContainer,
 } from "recharts";
 
-type Point = { date: string; pageviews: number };
+type Point = { date: string; pageviews: number; visitors: number; sessions: number };
 
 function fmtDate(d: string) {
   return new Date(d + "T00:00:00Z").toLocaleDateString("en-US", {
@@ -32,19 +32,38 @@ function useDark() {
   return dark;
 }
 
-export function PageviewsChart({ data }: { data: Point[] }) {
+export function PageviewsChart({
+  data,
+  dataKey = "pageviews",
+  label = "Views",
+}: {
+  data: Point[];
+  dataKey?: "pageviews" | "visitors" | "sessions";
+  label?: string;
+}) {
   const dark = useDark();
-  if (!data.length) return null;
+  const gradientId = useId();
+  const accent = dark ? "#a5b4fc" : "#4f46eb";
+
+  if (!data.length) {
+    return (
+      <div className="h-[224px] flex items-center justify-center rounded-xl border border-dashed border-slate-200 dark:border-slate-800">
+        <p className="text-sm font-mono text-slate-500 dark:text-slate-400">No data for this period</p>
+      </div>
+    );
+  }
 
   const step = data.length > 60 ? 14 : data.length > 30 ? 7 : data.length > 14 ? 3 : 1;
+  const total = data.reduce((s, p) => s + (p[dataKey] ?? 0), 0);
 
   return (
+    <div role="img" aria-label={`Chart of ${label.toLowerCase()} over time, ${total.toLocaleString()} total`}>
     <ResponsiveContainer width="100%" height={224}>
-      <AreaChart data={data} margin={{ top: 4, right: 0, left: -20, bottom: 0 }}>
+      <AreaChart key={dataKey} data={data} margin={{ top: 4, right: 0, left: -20, bottom: 0 }}>
         <defs>
-          <linearGradient id="pv" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="5%" stopColor={dark ? "#f8fafc" : "#0f172a"} stopOpacity={dark ? 0.12 : 0.08} />
-            <stop offset="95%" stopColor={dark ? "#f8fafc" : "#0f172a"} stopOpacity={0} />
+          <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="5%" stopColor={accent} stopOpacity={0.28} />
+            <stop offset="95%" stopColor={accent} stopOpacity={0} />
           </linearGradient>
         </defs>
         <CartesianGrid vertical={false} horizontal={false} />
@@ -66,7 +85,7 @@ export function PageviewsChart({ data }: { data: Point[] }) {
         />
         <Tooltip
           labelFormatter={(d: unknown) => fmtDate(String(d))}
-          formatter={(v: unknown) => [Number(v).toLocaleString(), "Views"]}
+          formatter={(v: unknown) => [Number(v).toLocaleString(), label]}
           contentStyle={{
             background: dark ? "rgba(10, 10, 10, 0.7)" : "rgba(255, 255, 255, 0.7)",
             backdropFilter: "blur(12px)",
@@ -85,14 +104,17 @@ export function PageviewsChart({ data }: { data: Point[] }) {
         />
         <Area
           type="monotone"
-          dataKey="pageviews"
-          stroke={dark ? "#64748b" : "#475569"}
-          strokeWidth={1.5}
-          fill="url(#pv)"
+          dataKey={dataKey}
+          stroke={accent}
+          strokeWidth={2}
+          fill={`url(#${gradientId})`}
           dot={false}
-          activeDot={{ r: 4, fill: dark ? "#f8fafc" : "#0f172a", strokeWidth: 0 }}
+          activeDot={{ r: 4, fill: accent, strokeWidth: 0 }}
+          animationDuration={600}
+          animationEasing="ease-out"
         />
       </AreaChart>
     </ResponsiveContainer>
+    </div>
   );
 }
