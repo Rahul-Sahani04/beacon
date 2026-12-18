@@ -2,7 +2,7 @@
 
 ## 1. Problem
 
-Beam Analytics shuts down **September 1, 2026**. It currently provides cookie-free, privacy-compliant web analytics for several personal sites (`rsahani.space` and related). When it closes, that tracking and ~7 months of historical data disappear unless migrated. Re-hosting on a third party (Plausible, Fathom, PostHog) costs money or re-introduces the same vendor-dependency risk.
+Beam Analytics shuts down **September 1, 2026**. It currently provides cookie-free, privacy-compliant web analytics for several personal sites (`rsahani.vercel.app` and related). When it closes, that tracking and ~7 months of historical data disappear unless migrated. Re-hosting on a third party (Plausible, Fathom, PostHog) costs money or re-introduces the same vendor-dependency risk.
 
 ## 2. Goal
 

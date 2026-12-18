@@ -16,7 +16,12 @@ async function readEvents(): Promise<unknown[]> {
   const events: unknown[] = [];
   const rl = createInterface({ input: createReadStream(JSONL), crlfDelay: Infinity });
   for await (const line of rl) {
-    if (line.trim()) events.push(JSON.parse(line));
+    if (line.trim()) {
+      const event = JSON.parse(line) as { siteId: string };
+      if (event.siteId === "rsahani.vercel.app") {
+        events.push(event);
+      }
+    }
   }
   return events;
 }

@@ -160,7 +160,7 @@ import { BeaconScript } from "./_components/BeaconScript";
 ```
 
 ```env
-NEXT_PUBLIC_BEACON_SITE_ID=rsahani.space
+NEXT_PUBLIC_BEACON_SITE_ID=rsahani.vercel.app
 NEXT_PUBLIC_BEACON_ENDPOINT=https://<prod>.convex.site/track
 ```
 
@@ -176,12 +176,7 @@ bash tracker/build.sh
 
 | Display name | `NEXT_PUBLIC_BEACON_SITE_ID` |
 |---|---|
-| rsahani.space (www) | `www.rsahani.space` |
-| rsahani.space | `rsahani.space` |
-| rsahani.in (www) | `www.rsahani.in` |
 | rsahani.vercel.app | `rsahani.vercel.app` |
-| blue-hour-amber | `blue-hour-amber.vercel.app` |
-| blue-hour-backup | `blue-hour-backup.vercel.app` |
 
 ---
 

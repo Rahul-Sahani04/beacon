@@ -3,7 +3,7 @@
  * Add to app/layout.tsx: <BeaconScript />
  *
  * Required env vars in that site's .env.local / Vercel dashboard:
- *   NEXT_PUBLIC_BEACON_SITE_ID   e.g. "rsahani.space"
+ *   NEXT_PUBLIC_BEACON_SITE_ID   e.g. "rsahani.vercel.app"
  *   NEXT_PUBLIC_BEACON_ENDPOINT  https://efficient-sheep-642.convex.site/track
  */
 import Script from "next/script";

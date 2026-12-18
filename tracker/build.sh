@@ -4,12 +4,7 @@
 set -euo pipefail
 
 SITES=(
-  "blue-hour-amber.vercel.app"
-  "blue-hour-backup.vercel.app"
-  "rsahani.space"
   "rsahani.vercel.app"
-  "www.rsahani.in"
-  "www.rsahani.space"
 )
 
 mkdir -p tracker/sites

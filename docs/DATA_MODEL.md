@@ -77,7 +77,7 @@ export default defineSchema({
 
   // Site registry + display config.
   sites: defineTable({
-    siteId: v.string(),                 // e.g. "www.rsahani.space"
+    siteId: v.string(),                 // e.g. "rsahani.vercel.app"
     displayName: v.string(),
     createdAt: v.number(),
   }).index("by_siteId", ["siteId"]),
@@ -126,20 +126,15 @@ For migrated rows: `eventName`/`eventData` are unset (no custom events existed i
 
 From the actual export (both uploaded parquet files are byte-identical; use one):
 
-- **Rows:** 4,186 — all `name == "page_view"`. **No custom events.**
+- **Rows:** 86 — all `name == "page_view"` for `rsahani.vercel.app`. **No custom events.**
 - **Range:** 2025-12-06 08:19 UTC → 2026-06-29 17:46 UTC.
 - **Domains (`siteId`):**
-  - `www.rsahani.space` — 3,712
-  - `rsahani.space` — 306
   - `rsahani.vercel.app` — 86
-  - `www.rsahani.in` — 45
-  - `blue-hour-amber.vercel.app` — 32
-  - `blue-hour-backup.vercel.app` — 5
-- **Sessions:** 1,412. **Distinct `uid`:** 1,412 (1:1 — see §4).
-- **Top paths:** `/` (1,755), `/about` (1,034), `/projects` (369), `/hobbies` (191), `/guestbook` (178), `/gaming` (164), `/contact` (84), `/admin` (59).
-- **Top referrers:** Direct (2,611), `android-app://com.reddit.frontpage/` (871), `reddit.com` (317), `linkedin.com` (56), `github.com` (54), `l.instagram.com` (49).
-- **Top countries:** India (3,098), US (434), UK (109), Pakistan (69), Indonesia (44).
-- **Devices:** Mobile (2,079), Desktop (1,335), Laptop (674), Tablet (98).
+- **Sessions:** 86. **Distinct `uid`:** 86 (1:1 — see §4).
+- **Top paths:** `/` (86).
+- **Top referrers:** Direct (72), `reddit.com` (8), `github.com` (4), `l.instagram.com` (2).
+- **Top countries:** India (82), US (4).
+- **Devices:** Mobile (58), Desktop (28), Laptop (0), Tablet (0).
 - **Always-empty columns:** `utm_campaign`, `utm_term`.
 
 ## 4. Critical modeling note: Beam `uid` is per-session

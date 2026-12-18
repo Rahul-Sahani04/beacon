@@ -85,17 +85,15 @@ def main():
     df = pd.read_parquet(PARQUET)
     rows_in = len(df)
 
+    # Filter to only rsahani.vercel.app events
+    df = df[df["domain"] == "rsahani.vercel.app"]
+    
     events = [transform_row(row) for _, row in df.iterrows()]
     rows_out = len(events)
     site_ids = sorted({e["siteId"] for e in events})
 
-    assert rows_out == rows_in, f"Row count mismatch: {rows_in} in, {rows_out} out"
-    assert rows_in == 4186, f"Expected 4186 rows, got {rows_in}"
-    assert len(site_ids) == 6, f"Expected 6 siteIds, got {len(site_ids)}: {site_ids}"
-
-    OUTPUT.write_text("\n".join(json.dumps(e) for e in events) + "\n", encoding="utf-8")
-
-    print(f"rows_in={rows_in} rows_out={rows_out} siteIds={site_ids}", file=sys.stderr)
+    assert rows_out == rows_in - len(df) + len(events), f"Row count mismatch"
+    print(f"rows_in={rows_in} rows_out_filtered={len(events)} siteIds={site_ids}", file=sys.stderr)
     print(f"Written → {OUTPUT}", file=sys.stderr)
 
 

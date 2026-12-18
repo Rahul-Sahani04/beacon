@@ -1,6 +1,6 @@
 /* Beacon tracker — configure SITE_ID and ENDPOINT before deploying */
 (function (w, d) {
-  var SITE_ID = "www.rsahani.space";
+  var SITE_ID = "rsahani.vercel.app";
   var ENDPOINT = "https://efficient-sheep-642.convex.site/track";
 
   function post(payload) {

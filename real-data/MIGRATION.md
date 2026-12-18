@@ -31,11 +31,12 @@ Requirements:
 - Omit empty UTM fields (`utm_campaign`, `utm_term` are always empty).
 - Drop `hash`, `token`, `zip`, `currency`, `isp`, `continent`, `continent_code`.
 - Coerce `uid` to string for `visitorHash`; drop `lat`/`lon` when NaN.
-- Emit a final summary line to stderr: row count in, row count out, distinct siteIds — and assert row count matches the source (expect 4,186).
+- Filter to only `rsahani.vercel.app` siteId events.
+- Emit a final summary line to stderr: row count in, row count out, distinct siteIds — should be 1 siteId (rsahani.vercel.app).
 
 Output: `migration/events.jsonl`.
 
-> Validation gate: the transform's reported counts must match `docs/DATA_MODEL.md` §3 (4,186 rows; 6 siteIds). If they don't, stop and investigate before importing.
+> Validation gate: the transform's reported counts must match `docs/DATA_MODEL.md` §3 (should match the row count in the parquet for rsahani.vercel.app; 1 siteId).
 
 ## 3. Step 2 — Import (`migration/import.ts` + `convex/ingest.ts`)
 
@@ -71,8 +72,8 @@ After import, run the same `rollup` logic used by the daily cron, but over the h
 ## 5. Cutover
 
 1. Deploy Convex (schema + functions) to a clean deployment.
-2. Run transform → import → rollup backfill. Verify dashboard shows the historical snapshot (spot-check: `/` is the top path on `www.rsahani.space`; India is the top country).
-3. Register the 6 sites in the `sites` table.
+2. Run transform → import → rollup backfill. Verify dashboard shows the historical snapshot (spot-check: `/` is the top path on `rsahani.vercel.app`; India is the top country).
+3. Register the 1 site in the `sites` table.
 4. Swap each live site's Beam snippet for `beacon.js` (correct `SITE_ID`, correct `ENDPOINT`). From this point new events append to the same table.
 5. Confirm live events arrive and that today's `dailyStats` updates after the next cron (or trigger a manual rollup).
 6. Export and archive the raw parquet somewhere durable as a cold backup before decommissioning Beam.
@@ -80,6 +81,6 @@ After import, run the same `rollup` logic used by the daily cron, but over the h
 ## 6. Acceptance
 
 - `events` contains exactly the migrated count plus any live events since cutover.
-- A query for `www.rsahani.space` over the historical range reproduces the §3 snapshot totals.
+- A query for `rsahani.vercel.app` over the historical range reproduces the §3 snapshot totals.
 - No row has a stored IP or any dropped/Beam-only column.
 - Dashboard renders continuous trends across the Beam→Beacon boundary with no visible seam.

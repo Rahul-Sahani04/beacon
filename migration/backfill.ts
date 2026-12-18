@@ -14,12 +14,7 @@ const CONVEX_BIN = join(BEACON_ROOT, "node_modules/.bin/convex");
 const BATCH_SIZE = 30; // pairs per convex run call
 
 const SITES = [
-  { siteId: "www.rsahani.space",           displayName: "rsahani.space (www)" },
-  { siteId: "rsahani.space",               displayName: "rsahani.space" },
-  { siteId: "rsahani.vercel.app",          displayName: "rsahani.vercel.app" },
-  { siteId: "www.rsahani.in",              displayName: "rsahani.in (www)" },
-  { siteId: "blue-hour-amber.vercel.app",  displayName: "blue-hour-amber" },
-  { siteId: "blue-hour-backup.vercel.app", displayName: "blue-hour-backup" },
+  { siteId: "rsahani.vercel.app", displayName: "rsahani.vercel.app" },
 ];
 
 function run(fn: string, args: unknown) {
