@@ -64,7 +64,7 @@ Tests use a simulated Convex database and synthetic traffic. No live credentials
    | `BEACON_SIGNING_KEY` | The private signing key from the same file. Keep it server-side. |
 
 3. From the checkout with the matching signing key, set the public verification key with `npm run --silent setup:auth | npx convex env set --prod BEACON_JWKS`. Apply the Convex functions with `npx convex deploy` as part of the dashboard rollout.
-4. Deploy the Next.js app over HTTPS with `dashboard` as the root. Include files outside that directory and use `npm ci --prefix .. && npm ci` for installation so the root Convex API is available. Build with `npm run build`.
+4. Deploy the Next.js app over HTTPS with `dashboard` as the root. On Vercel, keep **Include files outside the root directory** enabled. [`dashboard/vercel.json`](dashboard/vercel.json) installs dependencies from both lockfiles so Next.js can resolve the generated Convex API in the repository root. The build command is `npm run build`.
 5. Sign in to the production dashboard, confirm the intended websites are registered, and copy their tracking code. The historical import inserts new rows, so reserve it for a one-time migration.
 
 ### Optional self-hosted snippets
