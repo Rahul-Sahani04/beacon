@@ -1,6 +1,7 @@
 import { internalMutation } from "./_generated/server";
 import { v } from "convex/values";
-import { MutationCtx } from "./_generated/server";
+import { internal } from "./_generated/api";
+import type { MutationCtx } from "./_generated/server";
 
 const TOP_N = 20;
 
@@ -22,15 +23,30 @@ async function computeAndSave(ctx: MutationCtx, siteId: string, date: string) {
   const dayStart = new Date(date + "T00:00:00.000Z").getTime();
   const dayEnd = dayStart + 86_400_000;
 
-  // DECISION: .collect() is safe here — personal-scale traffic is hundreds of events/day max
+  // Fail explicitly instead of publishing an incomplete day.
   const events = await ctx.db
     .query("events")
     .withIndex("by_site_and_time", (q) =>
-      q.eq("siteId", siteId).gte("timestamp", dayStart).lt("timestamp", dayEnd)
+      q.eq("siteId", siteId).gte("timestamp", dayStart).lt("timestamp", dayEnd),
     )
-    .collect();
+    .take(10_001);
+  if (events.length > 10_000) throw new Error("Day exceeds the 10,000-event rollup budget");
 
-  if (events.length === 0) return; // nothing to store for empty days
+  // Idempotent upsert
+  const existing = await ctx.db
+    .query("dailyStats")
+    .withIndex("by_site_and_date", (q) => q.eq("siteId", siteId).eq("date", date))
+    .unique();
+
+  const pending = await ctx.db
+    .query("pendingRollups")
+    .withIndex("by_siteId_and_date", (q) => q.eq("siteId", siteId).eq("date", date))
+    .unique();
+  if (pending) await ctx.db.delete("pendingRollups", pending._id);
+  if (!events.length) {
+    if (existing) await ctx.db.delete("dailyStats", existing._id);
+    return;
+  }
 
   const pageviews = events.filter((e) => e.type === "pageview");
   const customEvents = events.filter((e) => e.type === "custom");
@@ -66,22 +82,34 @@ async function computeAndSave(ctx: MutationCtx, siteId: string, date: string) {
     sessions,
     bounceRate: sessions > 0 ? bounced / sessions : 0,
     avgDurationSec: multiCount > 0 ? totalDurationMs / multiCount / 1000 : undefined,
-    topPaths: counter(pageviews.map((e) => e.path)).slice(0, TOP_N).map(([path, count]) => ({ path, count })),
-    topReferrers: counter(pageviews.map((e) => e.referrer)).slice(0, TOP_N).map(([referrer, count]) => ({ referrer, count })),
-    countries: counter(pageviews.map((e) => e.country)).slice(0, TOP_N).map(([country, count]) => ({ country, count })),
-    devices: counter(pageviews.map((e) => e.device)).map(([device, count]) => ({ device, count })),
-    browsers: counter(pageviews.map((e) => e.browser)).slice(0, TOP_N).map(([browser, count]) => ({ browser, count })),
-    customEventCounts: counter(customEvents.map((e) => e.eventName)).map(([name, count]) => ({ name, count })),
+    topPaths: counter(pageviews.map((e) => e.path))
+      .slice(0, TOP_N)
+      .map(([path, count]) => ({ path, count })),
+    topReferrers: counter(pageviews.map((e) => e.referrer))
+      .slice(0, TOP_N)
+      .map(([referrer, count]) => ({ referrer, count })),
+    countries: counter(pageviews.map((e) => e.country || e.countryCode))
+      .slice(0, TOP_N)
+      .map(([country, count]) => ({ country, count })),
+    devices: counter(pageviews.map((e) => e.device))
+      .slice(0, TOP_N)
+      .map(([device, count]) => ({ device, count })),
+    browsers: counter(pageviews.map((e) => e.browser))
+      .slice(0, TOP_N)
+      .map(([browser, count]) => ({ browser, count })),
+    operatingSystems: counter(pageviews.map((e) => e.os))
+      .slice(0, TOP_N)
+      .map(([os, count]) => ({ os, count })),
+    campaigns: counter(pageviews.map((e) => e.utmCampaign))
+      .slice(0, TOP_N)
+      .map(([campaign, count]) => ({ campaign, count })),
+    customEventCounts: counter(customEvents.map((e) => e.eventName))
+      .slice(0, TOP_N)
+      .map(([name, count]) => ({ name, count })),
   };
 
-  // Idempotent upsert
-  const existing = await ctx.db
-    .query("dailyStats")
-    .withIndex("by_site_and_date", (q) => q.eq("siteId", siteId).eq("date", date))
-    .unique();
-
   if (existing) {
-    await ctx.db.replace(existing._id, stats);
+    await ctx.db.replace("dailyStats", existing._id, stats);
   } else {
     await ctx.db.insert("dailyStats", stats);
   }
@@ -104,14 +132,22 @@ export const rollupDateBatch = internalMutation({
   },
 });
 
-// Called by cron — rolls up yesterday for every registered site
+// Give each site its own transaction, including when the cron crosses midnight.
 export const rollupYesterday = internalMutation({
-  args: {},
-  handler: async (ctx) => {
-    const yesterday = getYesterdayUTC();
-    const sites = await ctx.db.query("sites").collect();
-    for (const site of sites) {
-      await computeAndSave(ctx, site.siteId, yesterday);
+  args: { cursor: v.optional(v.string()), date: v.optional(v.string()) },
+  handler: async (ctx, { cursor, date = getYesterdayUTC() }) => {
+    const sites = await ctx.db
+      .query("sites")
+      .withIndex("by_siteId")
+      .paginate({ numItems: 50, cursor: cursor ?? null });
+    for (const { siteId } of sites.page) {
+      await ctx.scheduler.runAfter(0, internal.rollup.rollupDate, { siteId, date });
+    }
+    if (!sites.isDone) {
+      await ctx.scheduler.runAfter(0, internal.rollup.rollupYesterday, {
+        date,
+        cursor: sites.continueCursor,
+      });
     }
   },
 });

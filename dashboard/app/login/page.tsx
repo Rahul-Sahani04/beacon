@@ -14,6 +14,12 @@ export default async function LoginPage({
 }: {
   searchParams: Promise<{ error?: string }>;
 }) {
+  if (!process.env.DASHBOARD_TOKEN) {
+    return <main className="m-auto p-8 text-center">
+      <h1 className="text-xl font-semibold">Set up Beacon</h1>
+      <p className="mt-2">Run <code>npm run setup</code> in the project root, then restart with <code>npm run dev</code>.</p>
+    </main>;
+  }
   const { error } = await searchParams;
   const failed = error === "1";
 

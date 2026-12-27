@@ -29,3 +29,16 @@ export const seedSite = internalMutation({
     }
   },
 });
+
+export const removeSite = internalMutation({
+  args: { siteId: v.string() },
+  handler: async (ctx, { siteId }) => {
+    const existing = await ctx.db
+      .query("sites")
+      .withIndex("by_siteId", (q) => q.eq("siteId", siteId))
+      .unique();
+    if (!existing) return false;
+    await ctx.db.delete(existing._id);
+    return true;
+  },
+});

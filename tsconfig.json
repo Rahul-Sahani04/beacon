@@ -1,0 +1,4 @@
+{
+  "extends": "./convex/tsconfig.json",
+  "include": ["tests/**/*.ts", "vitest.config.ts"]
+}

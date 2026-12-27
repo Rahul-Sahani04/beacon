@@ -1,11 +1,8 @@
-import type { Doc } from "@/lib/convex";
+import type { Doc } from "./convex";
 
-type Row = Doc<"dailyStats">;
+type Row = Omit<Doc<"dailyStats">, "_id" | "_creationTime" | "siteId">;
 
-function mergeMap<T extends Record<string, unknown>>(
-  arrays: T[][],
-  key: keyof T
-): [string, number][] {
+function mergeMap<T extends Record<string, unknown>>(arrays: T[][], key: keyof T): [string, number][] {
   const m = new Map<string, number>();
   for (const arr of arrays) {
     for (const item of arr) {
@@ -22,17 +19,18 @@ export function aggregate(rows: Row[]) {
   const pageviews = rows.reduce((s, r) => s + r.pageviews, 0);
   const sessions = rows.reduce((s, r) => s + r.sessions, 0);
   const uniqueVisitors = rows.reduce((s, r) => s + r.uniqueVisitors, 0);
-  const bounceRate = sessions
-    ? rows.reduce((s, r) => s + r.bounceRate * r.sessions, 0) / sessions
-    : 0;
+  const bounceRate = sessions ? rows.reduce((s, r) => s + r.bounceRate * r.sessions, 0) / sessions : 0;
 
-  const durationRows = rows.filter((r) => r.avgDurationSec != null);
-  const durationSessions = durationRows.reduce((s, r) => s + r.sessions, 0);
-  const avgDurationSec =
-    durationRows.length && durationSessions
-      ? durationRows.reduce((s, r) => s + r.avgDurationSec! * r.sessions, 0) /
-        durationSessions
-      : undefined;
+  // Daily durations exclude bounces. Recover that same denominator for legacy rows.
+  let durationSessions = 0;
+  let totalDuration = 0;
+  for (const row of rows) {
+    if (row.avgDurationSec == null) continue;
+    const engaged = Math.round(row.sessions * (1 - row.bounceRate));
+    durationSessions += engaged;
+    totalDuration += row.avgDurationSec * engaged;
+  }
+  const avgDurationSec = durationSessions ? totalDuration / durationSessions : undefined;
 
   return {
     pageviews,
@@ -40,12 +38,38 @@ export function aggregate(rows: Row[]) {
     sessions,
     bounceRate,
     avgDurationSec,
-    topPaths: mergeMap(rows.map((r) => r.topPaths), "path").slice(0, 20),
-    topReferrers: mergeMap(rows.map((r) => r.topReferrers), "referrer").slice(0, 20),
-    countries: mergeMap(rows.map((r) => r.countries), "country").slice(0, 20),
-    devices: mergeMap(rows.map((r) => r.devices), "device"),
-    browsers: mergeMap(rows.map((r) => r.browsers), "browser").slice(0, 10),
-    customEvents: mergeMap(rows.map((r) => r.customEventCounts), "name").slice(0, 20),
+    topPaths: mergeMap(
+      rows.map((r) => r.topPaths),
+      "path",
+    ).slice(0, 20),
+    topReferrers: mergeMap(
+      rows.map((r) => r.topReferrers),
+      "referrer",
+    ).slice(0, 20),
+    countries: mergeMap(
+      rows.map((r) => r.countries),
+      "country",
+    ).slice(0, 20),
+    devices: mergeMap(
+      rows.map((r) => r.devices),
+      "device",
+    ),
+    browsers: mergeMap(
+      rows.map((r) => r.browsers),
+      "browser",
+    ).slice(0, 10),
+    operatingSystems: mergeMap(
+      rows.map((r) => r.operatingSystems ?? []),
+      "os",
+    ).slice(0, 10),
+    campaigns: mergeMap(
+      rows.map((r) => r.campaigns ?? []),
+      "campaign",
+    ).slice(0, 20),
+    customEvents: mergeMap(
+      rows.map((r) => r.customEventCounts),
+      "name",
+    ).slice(0, 20),
   };
 }
 
@@ -82,11 +106,22 @@ export function fmtDelta(ratio: number | null): string | undefined {
 
 export function fmtDuration(sec: number | undefined): string {
   if (sec == null) return "—";
-  const m = Math.floor(sec / 60);
-  const s = Math.round(sec % 60);
+  const m = Math.floor(Math.round(sec) / 60);
+  const s = Math.round(sec) % 60;
   return m > 0 ? `${m}m ${s}s` : `${s}s`;
 }
 
 export function fmtPct(n: number): string {
   return (n * 100).toFixed(1) + "%";
+}
+
+/** Numeric daily totals only. Never include raw events or visitor identifiers. */
+export function dailyCsv(rows: Row[], startDate: string, endDate: string) {
+  const days = buildChartData(rows, startDate, endDate);
+  return (
+    [
+      "date_utc,pageviews,daily_visitors,sessions",
+      ...days.map((day) => [day.date, day.pageviews, day.visitors, day.sessions].join(",")),
+    ].join("\r\n") + "\r\n"
+  );
 }

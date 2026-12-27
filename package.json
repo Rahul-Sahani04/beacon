@@ -4,14 +4,27 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "convex:dev": "convex dev"
+    "convex:dev": "convex dev",
+    "setup:auth": "node scripts/setup-auth.mjs",
+    "test": "vitest run",
+    "typecheck": "tsc -p convex && tsc -p . && npm --prefix dashboard run typecheck",
+    "check": "npm run typecheck && npm test && npm --prefix dashboard run build",
+    "build:tracker": "node tracker/build.mjs",
+    "setup": "node scripts/setup.mjs",
+    "dev": "node scripts/setup.mjs --dev",
+    "doctor": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/doctor.mjs"
   },
   "dependencies": {
     "@types/ua-parser-js": "^0.7.39",
-    "convex": "^1.42.0",
+    "convex": "^1.52.0",
     "ua-parser-js": "^1.0.41"
   },
   "devDependencies": {
-    "typescript": "^6.0.3"
+    "@edge-runtime/vm": "^5.0.0",
+    "@types/node": "^24.19.5",
+    "convex-test": "^0.0.76",
+    "esbuild": "0.27.0",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
   }
 }

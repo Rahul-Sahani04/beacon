@@ -1,6 +1,6 @@
 # Beacon — Self-Hosted Web Analytics
 
-Privacy-first, cookie-free analytics on [Convex](https://convex.dev). Built to replace [Beam Analytics](https://beamanalytics.io/) (shutting down Sept 1, 2026), with 7 months of migrated history and a real-time multi-site dashboard.
+Privacy-first, cookie-free analytics on [Convex](https://convex.dev). Built to replace [Beam Analytics](https://beamanalytics.io/), with 7 months of migrated history and a real-time multi-site dashboard.
 
 > Built by [Rahul Sahani](https://www.rsahani.space) with the help of [Claude](https://claude.ai) (Anthropic).
 
@@ -8,177 +8,70 @@ Privacy-first, cookie-free analytics on [Convex](https://convex.dev). Built to r
 
 ## Features
 
-- **Cookie-free** — visitor identity is a server-computed daily-rotating hash of `IP + UA + siteId + date`. IP is discarded after hashing. No cookie banner needed.
-- **Multi-site** — one Convex instance, one dashboard, up to N sites.
-- **Migrated history** — 4,186 Beam events (Dec 2025 → Jun 2026) imported alongside live data in the same table.
-- **Pre-aggregated reads** — dashboard queries `dailyStats`, not raw events. O(days) not O(events).
-- **Custom events** — `window.beacon("event_name", data)` from any page. Shows up in the dashboard automatically.
-- **Nightly rollup** — cron runs at 2am UTC, rolls yesterday's events into `dailyStats`.
+- Track pageviews and custom events across registered sites with a dependency-free browser script.
+- See traffic update automatically. New hits schedule a rollup after five seconds, and a 02:00 UTC job reconciles the previous day.
+- Compare pageviews, daily visitors and sessions to the preceding period. Choose a preset or up to 366 UTC dates and export daily counts as CSV.
+- Explore pages, referrers, countries, devices, browsers, operating systems, UTM campaigns and custom events.
+- Keep analytics private with a single operator login and authenticated Convex subscriptions.
 
----
+## Quick start
 
-## Stack
+With Node.js 24 and npm, start from the repository root.
 
-| Layer | Tech |
-|-------|------|
-| Backend / DB / cron | [Convex](https://convex.dev) |
-| Ingestion endpoint | Convex `httpAction` (`POST /track`) |
-| Dashboard | Next.js 16 (App Router) + Tailwind + Recharts |
-| Tracker snippet | Vanilla JS IIFE, ~1 KB, zero dependencies |
-| Migration | Python (pyarrow) → `internalMutation` batch import |
-
----
-
-## Repo layout
-
-```
-beacon/
-├── convex/           # Backend: schema, HTTP action, rollups, cron, queries
-│   ├── schema.ts
-│   ├── http.ts       # POST /track ingestion endpoint
-│   ├── ingest.ts     # writeEvent / writeEventsBatch
-│   ├── rollup.ts     # computeAndSave → dailyStats
-│   ├── stats.ts      # listSites, getDailyStats (public queries)
-│   ├── admin.ts      # seedSite, clearEvents
-│   └── crons.ts      # daily rollup at 2am UTC
-├── dashboard/        # Next.js app — login + analytics dashboard
-│   ├── app/
-│   │   ├── layout.tsx
-│   │   ├── page.tsx
-│   │   ├── _components/
-│   │   │   ├── Dashboard.tsx      # main view with useQuery
-│   │   │   ├── PageviewsChart.tsx # Recharts AreaChart
-│   │   │   └── TopList.tsx        # reusable bar-list
-│   │   └── login/
-│   │       ├── page.tsx
-│   │       └── actions.ts         # server actions: login / logout
-│   ├── lib/
-│   │   ├── aggregate.ts           # client-side rollup across date rows
-│   │   └── convex.ts              # re-exports generated api
-│   └── proxy.ts                   # auth middleware (checks _ba cookie)
-├── tracker/
-│   ├── beacon.js                  # tracker template (configure SITE_ID + ENDPOINT)
-│   ├── build.sh                   # generates per-site files from the template
-│   ├── sites/                     # ready-to-embed per-site tracker files
-│   └── BeaconScript.tsx           # Next.js component — reads from NEXT_PUBLIC_ env vars
-└── migration/
-    ├── transform.py               # parquet → events.jsonl (Beacon shape)
-    ├── import.ts                  # pushes JSONL into Convex via writeEventsBatch
-    └── backfill.ts                # seeds sites + runs rollupDateBatch for all dates
+```sh
+npm run dev
 ```
 
----
+On a new checkout, follow the Convex prompt to choose a cloud development deployment or a local backend. The command installs missing dependencies, creates the dashboard credentials, configures Convex authentication, and starts Next.js on your machine. Subsequent runs reuse your existing credentials.
 
-## How it works
+Open [the local dashboard](http://127.0.0.1:3000) and sign in with `DASHBOARD_TOKEN` from `dashboard/.env.local`. Keep that file private. Use the port shown in the terminal if 3000 is busy.
 
-### Ingestion
+Use `npm run setup` to configure development without starting the dashboard. Use `npm run doctor` to check the development URLs, sign-in, website registry, hosted script, and collector without recording a visit. For a local backend, keep `npm run dev` running while you run the check in another terminal.
 
-When a user visits a tracked site, the tracker snippet fires immediately:
+## Add a website
 
-1. Reads `path`, `referrer`, `device` (from screen width), UTM params, language
-2. Assigns a `sessionId` from `sessionStorage` (tab-scoped, clears on close)
-3. POSTs to `https://<your-deployment>.convex.site/track` via `sendBeacon`
+1. Open the dashboard for the collector you want to use. Development and production have separate registries and data. For a live website, use the production dashboard to get the production tracking code.
+2. Click **Add website**. Paste the domain or a complete URL and optionally give it a display name. Beacon uses only the hostname, so `www.example.com` and `example.com` are distinct.
+3. Click **Get tracking code**. Choose **HTML** or **Next.js**, copy the snippet and install it once in the shared page layout. Replace any earlier Beacon snippet on that site to prevent duplicate pageviews.
+4. Publish the website and visit it. The tracking dialog shows the latest event as it arrives. Charts refresh shortly afterward.
 
-Convex receives the event, computes `sha256(ip + ua + siteId + date)` as the `visitorHash` (IP is never stored), parses the UA server-side, and writes the event to the `events` table.
+Select a site and click **Tracking code** to reopen the instructions. Registering an existing hostname also opens its instructions and preserves the original name. All snippets use the shared tracker served by that deployment.
 
-### Rollup
+If **Check installation** is still waiting after a visit, open the browser’s Network tab on the tracked site. Check that `/beacon.js` loads and `POST /track` returns `204` from the same collector. If your site uses a Content Security Policy, add the collector origin to `script-src` and `connect-src`.
 
-Every night at 2am UTC a cron calls `rollupYesterday`. For each registered site it:
-- Queries all events for that site × date using the `by_site_and_time` index
-- Computes pageviews, unique visitors, sessions, bounce rate, avg duration, top-N paths / referrers / countries / devices / browsers / custom events
-- Upserts a single row in `dailyStats`
+### Verification
 
-The dashboard reads only from `dailyStats` — a date-range query, never a full events scan.
-
-### Dashboard
-
-Protected by a single `DASHBOARD_TOKEN` env var. The `proxy.ts` middleware checks the `_ba` httpOnly cookie on every request before Next.js renders anything.
-
-Uses Convex's reactive `useQuery` — the dashboard live-updates without polling.
-
----
-
-## Local development
-
-```bash
-# 1. Install root deps (Convex CLI + ua-parser-js)
-cd beacon && npm install
-
-# 2. Start Convex dev (syncs functions, opens dashboard)
-npm run convex:dev
-
-# 3. In a second terminal, start the Next.js dashboard
-cd dashboard && npm install && npm run dev
-# → http://localhost:3001
+```sh
+npm test                   # isolated Convex, tracker and dashboard tests
+npm run typecheck          # backend, tests and dashboard
+npm run check              # all of the above plus the production build
+npm run build:tracker      # regenerate the hosted and standalone trackers
 ```
 
-Copy `dashboard/.env.local.example` → `dashboard/.env.local` and fill in:
-
-```env
-NEXT_PUBLIC_CONVEX_URL=https://<your-deployment>.convex.cloud
-NEXT_PUBLIC_CONVEX_SITE_URL=https://<your-deployment>.convex.site
-DASHBOARD_TOKEN=<run: openssl rand -hex 32>
-```
-
----
+Tests use a simulated Convex database and synthetic traffic. No live credentials are required for CI.
 
 ## Deployment
 
-### 1 — Deploy Convex to production
+**Upgrading an existing installation** requires coordinated dashboard and backend changes. Configure the key pair before switching traffic. Old session cookies will require a fresh login. Existing events and rollups remain compatible. New breakdowns populate on the next rollup for each date.
 
-```bash
-cd beacon
-npx convex deploy
-```
+1. From the repository root, install the Convex CLI with `npm ci` and make sure it is connected to the intended Convex project. For a new production configuration, use a separate checkout with no development credentials and run `npm run --silent setup:auth` to create `dashboard/.env.local`.
+2. Set the dashboard host’s environment variables before building.
 
-### 2 — Re-run migration against production
+   | Variable | Value |
+   | --- | --- |
+   | `NEXT_PUBLIC_CONVEX_URL` | The production deployment’s `.convex.cloud` URL. Next.js embeds it at build time. |
+   | `DASHBOARD_TOKEN` | The operator access key from the production credentials file. Keep it server-side. |
+   | `BEACON_SIGNING_KEY` | The private signing key from the same file. Keep it server-side. |
 
-```bash
-CONVEX_DEPLOYMENT=prod:<name> node --experimental-strip-types migration/import.ts
-CONVEX_DEPLOYMENT=prod:<name> node --experimental-strip-types migration/backfill.ts
-```
+3. From the checkout with the matching signing key, set the public verification key with `npm run --silent setup:auth | npx convex env set --prod BEACON_JWKS`. Apply the Convex functions with `npx convex deploy` as part of the dashboard rollout.
+4. Deploy the Next.js app over HTTPS with `dashboard` as the root. Include files outside that directory and use `npm ci --prefix .. && npm ci` for installation so the root Convex API is available. Build with `npm run build`.
+5. Sign in to the production dashboard, confirm the intended websites are registered, and copy their tracking code. The historical import inserts new rows, so reserve it for a one-time migration.
 
-### 3 — Deploy dashboard to Vercel
+### Optional self-hosted snippets
 
-Set root directory to `beacon/dashboard`. Add these env vars in Vercel:
+The dashboard snippets load a shared `/beacon.js` from Convex. For an inline Next.js alternative, copy `tracker/BeaconScript.tsx`, provide `NEXT_PUBLIC_BEACON_SITE_ID` and `NEXT_PUBLIC_BEACON_ENDPOINT` (including `/track`) and mount it once. The static files under `tracker/sites` are an alternative for sites serving their own JavaScript.
 
-| Key | Value |
-|-----|-------|
-| `NEXT_PUBLIC_CONVEX_URL` | `https://<prod>.convex.cloud` |
-| `NEXT_PUBLIC_CONVEX_SITE_URL` | `https://<prod>.convex.site` |
-| `DASHBOARD_TOKEN` | your 64-char hex token |
-
-### 4 — Embed tracker on each site
-
-**For Next.js sites:** copy `tracker/BeaconScript.tsx` into the site, add two env vars, and mount `<BeaconScript />` in `layout.tsx`:
-
-```tsx
-// app/layout.tsx
-import { BeaconScript } from "./_components/BeaconScript";
-// inside <body>:
-<BeaconScript />
-```
-
-```env
-NEXT_PUBLIC_BEACON_SITE_ID=rsahani.vercel.app
-NEXT_PUBLIC_BEACON_ENDPOINT=https://<prod>.convex.site/track
-```
-
-**For any other site:** use the pre-built file from `tracker/sites/<siteId>.js` — embed it inline or serve from `/public/`. To regenerate after changing the endpoint:
-
-```bash
-bash tracker/build.sh
-```
-
----
-
-## Registered sites
-
-| Display name | `NEXT_PUBLIC_BEACON_SITE_ID` |
-|---|---|
-| rsahani.vercel.app | `rsahani.vercel.app` |
-
----
+After editing `tracker/beacon.js`, run `npm run build:tracker` and commit the regenerated files. Set `BEACON_ENDPOINT` to override the endpoint in standalone files. Hosted snippets always post to the origin that served the script.
 
 ## Custom events
 
@@ -189,18 +82,21 @@ window.beacon("signup_click", { plan: "pro" });
 window.beacon("video_played", { id: "intro" });
 ```
 
-Events appear in the **Custom Events** panel on the dashboard once the nightly rollup runs (or after a manual `convex run rollup:rollupDate`).
+Custom events appear after the scheduled rollup. Expand a name to inspect the latest 20 occurrences in the selected period. Keep each request under 8 KiB and custom names within 100 characters. Check for a 204 response from `/track`. A 400 indicates invalid input, 404 an unregistered site and 413 an oversized payload.
 
----
+## Interpreting the metrics
+
+- A visitor is a daily hash of IP, user agent, site and UTC day. The dashboard sums daily unique counts. Returning on a second day counts again.
+- Sessions group pageviews by tab session within a day. Bounce rate measures single-page sessions. Average duration spans the first and last pageview of multi-page sessions only.
+- Daily breakdowns retain up to 20 entries per dimension. Period rankings combine these daily leaders, so long-tail counts can be incomplete. Shares use all pageviews as the denominator.
+- The dashboard supports 100 registered sites. Rollups target personal traffic volumes and stop above 10,000 events per site per day. Large events may hit Convex transaction limits sooner. Check scheduled function failures if totals fall behind.
+- Page loads and history traversal are tracked. Browsers with the Navigation API also report client-side route changes. Query-string and fragment-only changes do not create duplicate pageviews.
 
 ## Privacy
 
-- No cookies. No `localStorage`. No persistent client-side identifier.
-- Raw IP is used only to compute the visitor hash, then discarded — never stored.
-- `visitorHash` rotates daily, making cross-day tracking impossible by design.
-- GDPR/CCPA-friendly: nothing requires consent.
+The visitor tracker sets no cookies. It keeps a tab identifier in session storage, falling back to memory when storage is blocked. The collector uses the IP for hashing and omits it from stored event fields. New referrers retain only the origin, and paths omit query strings and fragments. Review paths, page titles, campaign tags and custom data before instrumenting a site. These can contain personal information. The operator dashboard uses its own HTTP-only login cookie.
 
----
+See [architecture](docs/ARCHITECTURE.md) for the data flow and [Convex custom JWT integration](https://docs.convex.dev/auth/advanced/custom-jwt) for the verification configuration.
 
 ## Built with
 

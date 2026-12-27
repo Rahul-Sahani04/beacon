@@ -2,93 +2,16 @@
 
 ## 1. Convex schema
 
-Target file: `convex/schema.ts`. Timestamps are epoch ms (UTC) as `number`.
+The [Convex schema](../convex/schema.ts) is the source of truth for stored fields and validators. Timestamps use UTC milliseconds. Both live and imported data use the same event fields.
 
-```ts
-import { defineSchema, defineTable } from "convex/server";
-import { v } from "convex/values";
+| Table | Purpose | Access pattern |
+|---|---|---|
+| `sites` | Registered domains and dashboard names | Lookup by site ID |
+| `events` | Raw pageviews and custom events | Site and timestamp for daily rollups, or site, type, name and timestamp for recent event properties |
+| `pendingRollups` | One pending refresh per active site and date | Exact site ID and UTC date |
+| `dailyStats` | Rebuildable counts, session metrics and daily top lists | Site and inclusive UTC date range |
 
-export default defineSchema({
-  // Raw append-only event log. Migrated Beam data and live data both land here.
-  events: defineTable({
-    siteId: v.string(),                 // canonical multi-site key (was Beam `domain`)
-    type: v.union(v.literal("pageview"), v.literal("custom")),
-
-    // page context
-    path: v.string(),                   // Beam `pathname`
-    title: v.optional(v.string()),
-    referrer: v.optional(v.string()),   // "Direct" normalized to undefined
-    locale: v.optional(v.string()),
-
-    // identity (cookie-free, non-persistent)
-    visitorHash: v.string(),            // sha256(ip+ua+siteId+utcDate); Beam `uid` on import
-    sessionId: v.string(),              // kept for future funnels; Beam `session_id` on import
-
-    // device / client
-    device: v.optional(v.string()),     // Mobile | Desktop | Laptop | Tablet (Beam `screen_size`)
-    browser: v.optional(v.string()),
-    browserVersion: v.optional(v.string()),
-    os: v.optional(v.string()),
-    osVersion: v.optional(v.string()),
-
-    // geo
-    country: v.optional(v.string()),
-    countryCode: v.optional(v.string()),
-    region: v.optional(v.string()),
-    regionName: v.optional(v.string()),
-    city: v.optional(v.string()),
-    lat: v.optional(v.number()),
-    lon: v.optional(v.number()),
-    timezone: v.optional(v.string()),
-
-    // acquisition
-    utmSource: v.optional(v.string()),
-    utmMedium: v.optional(v.string()),
-    utmCampaign: v.optional(v.string()),
-    utmContent: v.optional(v.string()),
-    utmTerm: v.optional(v.string()),
-
-    // custom events
-    eventName: v.optional(v.string()),  // set when type === "custom"
-    eventData: v.optional(v.any()),     // arbitrary JSON props
-
-    timestamp: v.number(),              // epoch ms UTC (Beam `timestamp_utc`)
-  })
-    .index("by_site_and_time", ["siteId", "timestamp"])
-    .index("by_session", ["sessionId"])
-    .index("by_site_and_event", ["siteId", "eventName"]),
-
-  // Pre-aggregated per site/day. Disposable — always rebuildable from `events`.
-  dailyStats: defineTable({
-    siteId: v.string(),
-    date: v.string(),                   // "YYYY-MM-DD" (UTC)
-    pageviews: v.number(),
-    uniqueVisitors: v.number(),         // distinct visitorHash that day
-    sessions: v.number(),
-    bounceRate: v.number(),             // 0..1
-    avgDurationSec: v.optional(v.number()),
-    topPaths: v.array(v.object({ path: v.string(), count: v.number() })),
-    topReferrers: v.array(v.object({ referrer: v.string(), count: v.number() })),
-    countries: v.array(v.object({ country: v.string(), count: v.number() })),
-    devices: v.array(v.object({ device: v.string(), count: v.number() })),
-    browsers: v.array(v.object({ browser: v.string(), count: v.number() })),
-    customEventCounts: v.array(v.object({ name: v.string(), count: v.number() })),
-  }).index("by_site_and_date", ["siteId", "date"]),
-
-  // Site registry + display config.
-  sites: defineTable({
-    siteId: v.string(),                 // e.g. "rsahani.vercel.app"
-    displayName: v.string(),
-    createdAt: v.number(),
-  }).index("by_siteId", ["siteId"]),
-});
-```
-
-### Index rationale
-- `by_site_and_time` — primary access pattern: events for a site within a date range (rollups, drill-downs).
-- `by_session` — funnels later; session reconstruction.
-- `by_site_and_event` — custom-event drill-downs by name.
-- `dailyStats.by_site_and_date` — the dashboard's hot path.
+Campaign and operating-system lists are optional on historical summaries. Recomputing a day uses the stored raw events. Event property queries return only the path, timestamp and custom data.
 
 ## 2. Beam → Beacon field mapping
 

@@ -13,7 +13,8 @@
                                                  │
                                                  ▼
                                     ┌───────────────────────────┐
-   ┌──────────────────┐   cron      │   events  (raw log)       │
+   ┌──────────────────┐ jobs + cron │   events  (raw log)       │
+                                    │   pendingRollups (queue)  │
    │ rollup.ts        │ ◄───────────│   dailyStats (aggregates) │
    │ daily aggregate  │ ──writes──► │   sites (registry)        │
    └──────────────────┘             └─────────────┬─────────────┘
@@ -36,24 +37,24 @@ Vanilla JS, ~1–2 KB, no deps. Responsibilities: send a `pageview` on load; exp
 ### 2.2 Ingestion (`convex/http.ts` → `convex/ingest.ts`)
 A Convex `httpAction` exposes `POST /track`. It:
 1. Parses the JSON body.
-2. Reads request headers for geo (Vercel/Cloudflare geo headers, or an IP→geo lookup) and the User-Agent.
+2. Reads the User-Agent and the optional country code from the Cloudflare header.
 3. Parses UA → browser/OS/device.
 4. Computes `visitorHash` from IP + UA + siteId + UTC date, then **drops the IP**.
-5. Calls `internalMutation` `writeEvent` to persist.
+5. Calls `internalMutation` `writeEvent` to check registration, persist the event and schedule a rollup in one transaction.
 
 `httpAction` is chosen over a Next.js API route so ingestion lives next to the DB with no extra hop and no separate deployment. Direct writes are fine at personal scale; if volume ever spikes, a batching edge buffer can be added in front without changing the schema (see §5).
 
 ### 2.3 Storage (`convex/schema.ts`)
-Three tables: `events` (raw append-only log), `dailyStats` (pre-aggregated per site/day), `sites` (registry + display config). Full definitions in `docs/DATA_MODEL.md`.
+The schema includes `events` for the raw log, `dailyStats` for site/day summaries, `sites` for the registry and `pendingRollups` to group incoming hits by site and UTC date. See [the schema](../convex/schema.ts).
 
 ### 2.4 Rollups (`convex/rollup.ts` + `convex/crons.ts`)
-A daily cron computes `dailyStats` from `events`. This keeps dashboard reads cheap and bounded by date range, not total event count — the single most important performance decision in the system. Rollups are idempotent (recomputing a day overwrites it), so re-runs and backfills after migration are safe.
+The first live event schedules a refresh after five seconds. More events for that site and date share the pending refresh. A new hit can retry a stale job after a minute. The nightly cron schedules reconciliation of yesterday’s events, one transaction per site. This keeps dashboard reads cheap and bounded by date range, not total event count — the single most important performance decision in the system. Rollups are idempotent (recomputing a day overwrites it), so re-runs and backfills after migration are safe.
 
 ### 2.5 Dashboard (`dashboard/`)
-Next.js App Router + Tailwind. Core metric views subscribe to `dailyStats` via Convex's reactive `query` (live updates for free). Drill-downs (e.g. all events for one custom event name) query raw `events` with the appropriate index. Operator-only access.
+Next.js App Router + Tailwind. Core metric views subscribe to `dailyStats` via Convex's reactive `query` (live updates for free). Drill-downs (e.g. the latest 20 occurrences of a custom event) query raw `events` with the appropriate index. Both query paths verify an operator identity. The Next.js server exchanges a signed session cookie for a five-minute ES256 token. Convex verifies the token using the public key in `BEACON_JWKS`.
 
 ### 2.6 Migration (`migration/`)
-One-time. `transform.py` reads the Beam parquet, maps to the Beacon event shape, emits JSONL. `import.ts` reads JSONL and pushes through `writeEventsBatch` (≤500/call). After import, run the rollup over the historical date range to populate `dailyStats`. Detailed in `docs/MIGRATION.md`.
+One-time. `transform.py` reads the Beam parquet, maps to the Beacon event shape, emits JSONL. `import.ts` reads JSONL and pushes through `writeEventsBatch` (≤500/call). After import, run the rollup over the historical date range to populate `dailyStats`. The live collector checks site registration. The bulk import path is internal and permits later registration.
 
 ## 3. Key decisions
 
@@ -62,7 +63,7 @@ One-time. `transform.py` reads the Beam parquet, maps to the Beacon event shape,
 | Backend platform | Convex only | DB + cron + HTTP + reactivity + auth in one; no Firebase needed. Matches operator's existing Convex experience (`internalAction`/`internalMutation` pattern). |
 | Ingestion location | Convex `httpAction` | Co-located with DB, no extra hop, single deploy. |
 | Visitor identity | Daily-rotating server hash | Accurate daily-uniques with zero cookies and zero persistent ID. Same approach as Plausible/Fathom. |
-| Read performance | Pre-aggregated `dailyStats` via cron | Dashboard cost scales with days viewed, not events stored. |
+| Read performance | Pre-aggregated `dailyStats` via scheduled jobs | Dashboard cost scales with days viewed, not events stored. |
 | Multi-site | `siteId` on every row | Beam already tracked 6 domains under one account; mirror that. |
 | Geo richness | Keep city + lat/lon | Beam captured it; enables a map view at no extra cost. |
 | Funnels | Deferred, but keep `sessionId` | Avoids a migration later; funnels become an additive feature. |
@@ -82,4 +83,4 @@ If traffic ever outgrows direct writes: insert a Cloudflare Worker / Vercel Edge
 
 - Convex: its own deployment (`npx convex deploy`); ingestion URL is `https://<deployment>.convex.site/track`.
 - Dashboard: Vercel, env-wired to the Convex deployment.
-- Tracker: served as a static file or inlined; `SITE_ID` + `ENDPOINT` configured per site.
+- Tracker: Convex serves a shared `GET /beacon.js`. It reads the registered site ID from the script element and resolves `/track` relative to its own URL. Static and inline builds remain available.

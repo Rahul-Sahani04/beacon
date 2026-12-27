@@ -14,6 +14,7 @@ import type * as http from "../http.js";
 import type * as ingest from "../ingest.js";
 import type * as rollup from "../rollup.js";
 import type * as stats from "../stats.js";
+import type * as trackerSource from "../trackerSource.js";
 
 import type {
   ApiFromModules,
@@ -28,6 +29,7 @@ declare const fullApi: ApiFromModules<{
   ingest: typeof ingest;
   rollup: typeof rollup;
   stats: typeof stats;
+  trackerSource: typeof trackerSource;
 }>;
 
 /**

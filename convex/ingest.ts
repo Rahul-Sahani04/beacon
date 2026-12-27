@@ -1,42 +1,32 @@
 import { internalMutation } from "./_generated/server";
+import { internal } from "./_generated/api";
 import { v } from "convex/values";
-
-const eventFields = {
-  siteId: v.string(),
-  type: v.union(v.literal("pageview"), v.literal("custom")),
-  path: v.string(),
-  title: v.optional(v.string()),
-  referrer: v.optional(v.string()),
-  locale: v.optional(v.string()),
-  visitorHash: v.string(),
-  sessionId: v.string(),
-  device: v.optional(v.string()),
-  browser: v.optional(v.string()),
-  browserVersion: v.optional(v.string()),
-  os: v.optional(v.string()),
-  osVersion: v.optional(v.string()),
-  country: v.optional(v.string()),
-  countryCode: v.optional(v.string()),
-  region: v.optional(v.string()),
-  regionName: v.optional(v.string()),
-  city: v.optional(v.string()),
-  lat: v.optional(v.number()),
-  lon: v.optional(v.number()),
-  timezone: v.optional(v.string()),
-  utmSource: v.optional(v.string()),
-  utmMedium: v.optional(v.string()),
-  utmCampaign: v.optional(v.string()),
-  utmContent: v.optional(v.string()),
-  utmTerm: v.optional(v.string()),
-  eventName: v.optional(v.string()),
-  eventData: v.optional(v.any()),
-  timestamp: v.number(),
-};
+import { eventFields } from "./schema";
 
 export const writeEvent = internalMutation({
   args: eventFields,
   handler: async (ctx, args) => {
+    const { siteId } = args;
+    const site = await ctx.db
+      .query("sites")
+      .withIndex("by_siteId", (q) => q.eq("siteId", siteId))
+      .unique();
+    if (!site) return false;
     await ctx.db.insert("events", args);
+
+    // Coalesce bursts per UTC day. A failed job can be retried on a later hit.
+    const date = new Date(args.timestamp).toISOString().slice(0, 10);
+    const pending = await ctx.db
+      .query("pendingRollups")
+      .withIndex("by_siteId_and_date", (q) => q.eq("siteId", siteId).eq("date", date))
+      .unique();
+    const scheduledAt = Date.now();
+    if (!pending || scheduledAt - pending.scheduledAt > 60_000) {
+      if (pending) await ctx.db.patch("pendingRollups", pending._id, { scheduledAt });
+      else await ctx.db.insert("pendingRollups", { siteId, date, scheduledAt });
+      await ctx.scheduler.runAfter(5000, internal.rollup.rollupDate, { siteId, date });
+    }
+    return true;
   },
 });
 

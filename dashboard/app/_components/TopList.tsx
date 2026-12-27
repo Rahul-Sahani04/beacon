@@ -1,58 +1,61 @@
+import { useState } from "react";
+import { fmtPct } from "@/lib/aggregate";
+
 export function TopList({
   title,
   rows,
-  emptyText = "No data",
-  loading,
+  total,
 }: {
   title: string;
   rows: [string, number][];
-  emptyText?: string;
-  loading?: boolean;
+  total: number;
 }) {
-  const max = rows[0]?.[1] ?? 1;
-  const total = rows.reduce((s, [, c]) => s + c, 0);
+  const [expanded, setExpanded] = useState(false);
+  const limit = 5;
 
   return (
-    <div>
-      <h3 className="text-base font-medium tracking-wide text-slate-900 dark:text-white mb-6">{title}</h3>
-      {loading ? (
-        <div className="space-y-4">
-          {[80, 60, 45, 35, 20].map((w) => (
-            <div key={w} className="flex items-center gap-3">
-              <div className="skeleton h-2 rounded flex-1" style={{ maxWidth: `${w}%` }} />
-              <div className="skeleton h-2 w-8 rounded ml-auto" />
-            </div>
-          ))}
-        </div>
-      ) : rows.length === 0 ? (
-        <p className="text-sm font-mono text-slate-500 dark:text-slate-400">{emptyText}</p>
-      ) : (
-        <div className="space-y-4">
-          {rows.map(([label, count], i) => (
-            <div key={label} className="toplist-row group relative">
-              <div className="flex items-baseline justify-between gap-4 mb-1.5">
-                <span className="text-sm text-slate-700 dark:text-slate-400 truncate group-hover:text-slate-900 dark:group-hover:text-white transition-colors" title={label}>
-                  {label}
-                </span>
-                <span className="text-sm tabular-nums font-mono shrink-0 font-light text-slate-900 dark:text-white">
-                  {count.toLocaleString()}
-                  {total > 0 && (
-                    <span className="ml-2 text-xs text-slate-400 dark:text-slate-500">
-                      {((count / total) * 100).toFixed(1)}%
-                    </span>
-                  )}
-                </span>
-              </div>
-              <div className="h-1 w-full bg-slate-100 dark:bg-slate-800/60 rounded-full overflow-hidden">
-                <div
-                  className="toplist-bar h-full rounded-full"
-                  style={{ width: `${(count / max) * 100}%`, transitionDelay: `${Math.min(i, 8) * 40}ms` }}
-                />
-              </div>
-            </div>
-          ))}
-        </div>
+    <>
+      <div className="flex justify-between items-center mb-4">
+        <h2 className="font-semibold">{title}</h2>
+        <span className="text-xs text-slate-500 dark:text-slate-400">Views · Share</span>
+      </div>
+      {!rows.length && (
+        <p className="text-sm text-slate-500 dark:text-slate-400">No data for this period</p>
       )}
-    </div>
+      <ol className="space-y-1">
+        {rows.slice(0, expanded ? rows.length : limit).map(([label, count]) => (
+          <li
+            key={label}
+            className="relative isolate flex items-center justify-between gap-3 p-2 text-sm"
+          >
+            <div
+              aria-hidden
+              className="absolute inset-y-0 left-0 -z-10 rounded-md bg-[var(--accent-soft)]"
+              style={{ width: `${(count / rows[0][1]) * 100}%` }}
+            />
+            <span className="truncate" title={label}>
+              {label}
+            </span>
+            <span className="shrink-0 tabular-nums">
+              {count.toLocaleString()}
+              {!!total && (
+                <span className="inline-block w-16 text-right text-xs text-slate-600 dark:text-slate-300">
+                  {fmtPct(count / total)}
+                </span>
+              )}
+            </span>
+          </li>
+        ))}
+      </ol>
+      {rows.length > limit && (
+        <button
+          onClick={() => setExpanded(!expanded)}
+          aria-expanded={expanded}
+          className="mt-3 text-sm font-medium text-[var(--accent-ink)] hover:underline"
+        >
+          {expanded ? "Show fewer" : `Show all ${rows.length}`}
+        </button>
+      )}
+    </>
   );
 }

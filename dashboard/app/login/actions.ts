@@ -1,18 +1,19 @@
 "use server";
+import { createSession, sessionLifetime, validLogin } from "@/lib/session";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
 export async function login(formData: FormData) {
-  const token = formData.get("token") as string;
-  if (!token || token !== process.env.DASHBOARD_TOKEN) {
+  const token = formData.get("token");
+  if (!validLogin(token)) {
     redirect("/login?error=1");
   }
   const jar = await cookies();
-  jar.set("_ba", process.env.DASHBOARD_TOKEN!, {
+  jar.set("_ba", await createSession(), {
     httpOnly: true,
     sameSite: "strict",
     secure: process.env.NODE_ENV === "production",
-    maxAge: 60 * 60 * 24 * 30,
+    maxAge: sessionLifetime,
     path: "/",
   });
   redirect("/");

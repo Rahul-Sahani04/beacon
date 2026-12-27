@@ -13,6 +13,7 @@
 }
 
 html.dark {
+  color-scheme: dark;
   --background: #05070f;
   --foreground: #f8fafc;
   --accent: #a5b4fc;
@@ -139,8 +140,8 @@ html.dark .orb-b {
 
 /* ---------- pills / tabs ---------- */
 .pill {
-  border-radius: 9999px;
-  padding: 0.3rem 0.8rem;
+  border-radius: 0.5rem;
+  padding: 0.45rem clamp(0.5rem, 2.6vw, 0.85rem);
   transition: background-color 0.25s ease, color 0.25s ease, box-shadow 0.25s ease,
     transform 0.15s ease;
 }
@@ -174,17 +175,7 @@ html.dark .pill-active {
   animation: icon-in 0.45s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* ---------- top-list bars ---------- */
-.toplist-bar {
-  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 55%, transparent), var(--accent));
-  transition: width 0.8s cubic-bezier(0.22, 1, 0.36, 1);
-}
-.toplist-row {
-  transition: transform 0.25s ease;
-}
-.toplist-row:hover {
-  transform: translateX(2px);
-}
+button, select { cursor: pointer; }
 
 /* ---------- focus ---------- */
 :where(a, button, select, input):focus-visible {
@@ -221,9 +212,7 @@ html.dark .pill-active {
   .card-lift:hover {
     transform: none;
   }
-  .toplist-bar {
-    transition: none;
-  }
+
   body {
     transition: none;
   }
